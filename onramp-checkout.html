@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wondershop – Secure Checkout</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #f4f5f7;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  /* ── INVOICE CARD ── */
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    max-width: 900px;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .card-top {
+    padding: 32px 40px 24px;
+    border-bottom: 1px solid #eef0f3;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #6366f1;
+    margin-bottom: 8px;
+  }
+
+  .party-name  { font-size: 15px; font-weight: 600; color: #111; }
+  .party-sub   { font-size: 13px; color: #6b7280; margin-top: 2px; }
+
+  /* line items */
+  .items-wrap { padding: 0 40px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: #f9fafb; }
+  th {
+    padding: 12px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #6366f1;
+    text-align: left;
+  }
+  th:last-child, td:last-child { text-align: right; }
+  td {
+    padding: 14px 14px;
+    font-size: 14px;
+    color: #374151;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  /* total */
+  .total-section {
+    padding: 20px 40px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 40px;
+    border-top: 2px solid #f3f4f6;
+  }
+  .total-label  { font-size: 13px; font-weight: 600; color: #6b7280; letter-spacing: 0.3px; }
+  .total-amount { font-size: 28px; font-weight: 700; color: #111; }
+
+  /* order desc */
+  .desc-section { padding: 0 40px 24px; }
+  .desc-text    { font-size: 14px; color: #6b7280; margin-top: 4px; }
+
+  /* checkout row */
+  .checkout-section {
+    padding: 20px 40px 32px;
+    display: flex;
+    justify-content: flex-end;
+    border-top: 1px solid #f3f4f6;
+  }
+
+  .btn-checkout {
+    background: #6366f1;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 28px;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+  }
+  .btn-checkout:hover  { background: #4f46e5; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(99,102,241,0.35); }
+  .btn-checkout:active { transform: translateY(0); }
+
+  /* ── MODAL ── */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,20,0.65);
+    backdrop-filter: blur(6px);
+    z-index: 9000;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.2s ease;
+  }
+  .overlay.active { display: flex; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    background: #fff;
+    border-radius: 18px;
+    width: 460px;
+    max-width: calc(100vw - 32px);
+    height: 700px;
+    max-height: calc(100vh - 48px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.3);
+    animation: slideUp 0.28s cubic-bezier(0.34,1.4,0.64,1);
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(24px) scale(0.97); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .modal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    background: #fafafa;
+    border-bottom: 1px solid #eef0f3;
+    flex-shrink: 0;
+  }
+  .modal-bar-left {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600; color: #374151;
+  }
+  .secure-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 6px #22c55e;
+  }
+
+  .close-btn {
+    background: none; border: none; cursor: pointer;
+    color: #9ca3af; padding: 4px; border-radius: 6px;
+    display: flex; align-items: center;
+    transition: color 0.15s, background 0.15s;
+  }
+  .close-btn:hover { color: #374151; background: #f3f4f6; }
+
+  .modal-body { flex: 1; overflow: hidden; position: relative; }
+
+  #onrampFrame { width: 100%; height: 100%; border: none; display: block; }
+
+  /* loading overlay inside modal */
+  .loading-screen {
+    position: absolute; inset: 0; background: #fff;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; z-index: 2;
+    transition: opacity 0.3s ease;
+  }
+  .loading-screen.hidden { opacity: 0; pointer-events: none; }
+
+  .spin {
+    width: 40px; height: 40px;
+    border: 3px solid #e5e7eb;
+    border-top-color: #6366f1;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-screen p { font-size: 13px; color: #6b7280; font-weight: 500; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%;
+    transform: translateX(-50%) translateY(72px);
+    background: #1f2937; color: #fff;
+    padding: 11px 22px; border-radius: 10px;
+    font-size: 14px; font-weight: 500;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    z-index: 9999; transition: transform 0.3s cubic-bezier(0.34,1.4,0.64,1);
+    white-space: nowrap;
+  }
+  .toast.show   { transform: translateX(-50%) translateY(0); }
+  .toast.ok     { background: #16a34a; }
+  .toast.err    { background: #dc2626; }
+</style>
+</head>
+<body>
+
+<!-- ═══ INVOICE ═══ -->
+<div class="card">
+
+  <div class="card-top">
+    <div>
+      <div class="section-label">Invoice To</div>
+      <div class="party-name">John Doe</div>
+      <div class="party-sub">john@example.com</div>
+      <div class="party-sub">123 Main St, New York</div>
+    </div>
+    <div>
+      <div class="section-label">Invoice From</div>
+      <div class="party-name">Wondershop Billing Team</div>
+      <div class="party-sub">billing@wondershop.com</div>
+    </div>
+  </div>
+
+  <div class="items-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>No.</th>
+          <th>Item Description</th>
+          <th>Price</th>
+          <th>Qty</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>Test</td>
+          <td>$10.00</td>
+          <td>1</td>
+          <td>$10.00</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="total-section">
+    <span class="total-label">Total Due</span>
+    <span class="total-amount">$10.00</span>
+  </div>
+
+  <div class="desc-section">
+    <div class="section-label">Order Description</div>
+    <div class="desc-text">Test</div>
+  </div>
+
+  <div class="checkout-section">
+    <button class="btn-checkout" id="checkoutBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
+      </svg>
+      Checkout With Card
+    </button>
+  </div>
+
+</div>
+
+
+<!-- ═══ ONRAMP MODAL ═══ -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+
+    <div class="modal-bar">
+      <div class="modal-bar-left">
+        <span class="secure-dot"></span>
+        Secure Payment · Onramp Whitelabel
+      </div>
+      <button class="close-btn" id="closeBtn" title="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="loading-screen" id="loadingScreen">
+        <div class="spin"></div>
+        <p>Loading secure checkout…</p>
+      </div>
+      <iframe
+        id="onrampFrame"
+        allow="camera; microphone; clipboard-write"
+        allowfullscreen
+        title="Onramp Secure Checkout"
+      ></iframe>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+
+<!-- ═══ ONRAMP WHITELABEL INTEGRATION ═══ -->
+<script>
+/**
+ * ============================================================
+ *  ONRAMP WHITELABEL INTEGRATION
+ *  Docs: https://docs.onramp.money/onramp-whitelabel-unlisted
+ * ============================================================
+ *
+ *  HOW IT WORKS (matches your screenshots):
+ *  1. User clicks "Checkout With Card"
+ *  2. Onramp widget opens in a modal iframe
+ *  3. User logs in / gets OTP (Image 2: "You have been logged in")
+ *  4. KYC verification triggered (Image 3: "Verify Now")
+ *  5. Bridge ToS accepted (Image 4: "Accept")
+ *  6. QR code for mobile KYC if on desktop (Image 5)
+ *  7. Identity steps on mobile (Image 6: Basic Details, Docs, Selfie)
+ *  8. Payment processed → webhook fires to your backend
+ *
+ *  SETUP:
+ *  ① Replace CONFIG values with your real credentials from dashboard
+ *  ② Deploy webhook-server.js on your server
+ *  ③ Register webhook URL in Onramp dashboard
+ * ============================================================
+ */
+
+// ──────────────────────────────────────────────
+// ① CONFIGURATION — Replace with YOUR values
+// ──────────────────────────────────────────────
+const CONFIG = {
+  // Your Onramp App ID (from Onramp dashboard → Apps)
+  APP_ID: "1811454",
+
+  // "sandbox" for testing, "production" for live
+  ENV: "production",
+
+  // Invoice / order details
+  FIAT_AMOUNT: 10,          // Amount to charge (matches your invoice: $10)
+  FIAT_TYPE:   1,           // 1 = USD  | See: fiatType Mapping docs
+  COIN_TYPE:   21,          // 21 = USDT | See: coin list docs
+  NETWORK:     10,          // 10 = Polygon | See: network docs
+
+  // Destination wallet where crypto is received after purchase
+  WALLET_ADDRESS: "0x44F5E1E3F71D246EeF1043E9cfB08894De7e37f0",
+
+  // Reference ID — tie this to your invoice/order ID
+  // This will come back in webhook events so you can match the payment
+  REFERENCE_ID: "INV-2026-001",
+
+  // Optional: Pre-fill user email/phone to skip login screen
+  USER_EMAIL: "",   // e.g. "customer@example.com"
+  USER_PHONE: "",   // e.g. "+12025551234"
+};
+
+// ──────────────────────────────────────────────
+// ② BUILD ONRAMP WIDGET URL
+// ──────────────────────────────────────────────
+// Onramp widget is embedded as an iframe. The URL parameters
+// configure what the user sees and what transaction is created.
+// Sandbox: https://sandbox.onramp.money/onramp/auto
+// Production: https://onramp.money/onramp/auto
+
+function buildWidgetUrl() {
+  const base = CONFIG.ENV === "production"
+    ? "https://onramp.money/onramp/auto"
+    : "https://sandbox.onramp.money/onramp/auto";
+
+  const p = new URLSearchParams();
+  p.set("appId",         CONFIG.APP_ID);
+  p.set("walletAddress", CONFIG.WALLET_ADDRESS);
+  p.set("coinType",      CONFIG.COIN_TYPE);
+  p.set("network",       CONFIG.NETWORK);
+  p.set("fiatType",      CONFIG.FIAT_TYPE);
+  p.set("fiatAmount",    CONFIG.FIAT_AMOUNT);
+  if (CONFIG.REFERENCE_ID) p.set("referenceId", CONFIG.REFERENCE_ID);
+  if (CONFIG.USER_EMAIL)   p.set("email",        CONFIG.USER_EMAIL);
+  if (CONFIG.USER_PHONE)   p.set("phone",        CONFIG.USER_PHONE);
+
+  return `${base}?${p.toString()}`;
+}
+
+// ──────────────────────────────────────────────
+// ③ DOM REFERENCES
+// ──────────────────────────────────────────────
+const checkoutBtn   = document.getElementById("checkoutBtn");
+const overlay       = document.getElementById("overlay");
+const onrampFrame   = document.getElementById("onrampFrame");
+const closeBtn      = document.getElementById("closeBtn");
+const loadingScreen = document.getElementById("loadingScreen");
+const toastEl       = document.getElementById("toast");
+let   toastTimer    = null;
+
+// ──────────────────────────────────────────────
+// ④ TOAST NOTIFICATION
+// ──────────────────────────────────────────────
+function toast(msg, type = "") {
+  toastEl.textContent = msg;
+  toastEl.className   = `toast show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.className = "toast"; }, 3500);
+}
+
+// ──────────────────────────────────────────────
+// ⑤ OPEN / CLOSE MODAL
+// ──────────────────────────────────────────────
+function openWidget() {
+  // Validate config
+  if (CONFIG.APP_ID === "YOUR_APP_ID_HERE") {
+    toast("⚠️ Set your APP_ID in CONFIG", "err"); return;
+  }
+  if (CONFIG.WALLET_ADDRESS.includes("YOUR_")) {
+    toast("⚠️ Set your WALLET_ADDRESS in CONFIG", "err"); return;
+  }
+
+  // Show modal + spinner
+  overlay.classList.add("active");
+  document.body.style.overflow = "hidden";
+  loadingScreen.classList.remove("hidden");
+
+  // ★ This single line launches the full Onramp flow shown in your screenshots:
+  //   Login → KYC → Bridge ToS → QR/Mobile ID verify → Payment
+  onrampFrame.src = buildWidgetUrl();
+
+  onrampFrame.onload = () => {
+    setTimeout(() => loadingScreen.classList.add("hidden"), 700);
+  };
+}
+
+function closeWidget() {
+  overlay.classList.remove("active");
+  document.body.style.overflow = "";
+  onrampFrame.src = "about:blank";
+}
+
+checkoutBtn.addEventListener("click", openWidget);
+closeBtn.addEventListener("click", closeWidget);
+overlay.addEventListener("click", (e) => { if (e.target === overlay) closeWidget(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeWidget(); });
+
+// ──────────────────────────────────────────────
+// ⑥ LISTEN FOR ONRAMP postMessage EVENTS
+// ──────────────────────────────────────────────
+// The widget sends real-time status events via postMessage.
+// Use these for UI feedback only.
+// ★ Always use your BACKEND WEBHOOK for final payment confirmation.
+
+window.addEventListener("message", (event) => {
+  const allowed = ["https://onramp.money", "https://sandbox.onramp.money"];
+  if (!allowed.includes(event.origin)) return;
+
+  const { type, data } = event.data || {};
+  console.log("[Onramp postMessage]", event.data);
+
+  switch (type) {
+    case "ONRAMP_WIDGET_TX_INIT":
+      toast("Transaction initiated…");
+      break;
+
+    case "ONRAMP_WIDGET_TX_SENDING":
+      toast("Processing payment…");
+      break;
+
+    case "ONRAMP_WIDGET_TX_SUCCESSFUL":
+      closeWidget();
+      toast("✅ Payment successful!", "ok");
+      handleSuccess(data);
+      break;
+
+    case "ONRAMP_WIDGET_TX_FAILED":
+      toast("❌ Payment failed. Please retry.", "err");
+      handleFailed(data);
+      break;
+
+    case "ONRAMP_WIDGET_CLOSE":
+      closeWidget();
+      break;
+
+    case "ONRAMP_WIDGET_KYC_COMPLETED":
+      toast("✅ KYC verified!");
+      break;
+  }
+});
+
+// ──────────────────────────────────────────────
+// ⑦ SUCCESS / FAILURE HANDLERS
+// ──────────────────────────────────────────────
+// These fire from postMessage (frontend).
+// Your webhook-server.js also handles these server-side for reliability.
+
+function handleSuccess(data) {
+  console.log("[Onramp] Payment success:", data);
+  // TODO: redirect to success page, mark invoice as paid, etc.
+  // e.g. window.location.href = `/order/success?ref=${CONFIG.REFERENCE_ID}`;
+}
+
+function handleFailed(data) {
+  console.log("[Onramp] Payment failed:", data);
+  // TODO: show retry UI or error message
+}
+</script>
+
+</body>
+</html>
